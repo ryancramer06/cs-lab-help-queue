@@ -119,6 +119,8 @@ Open the student page and submit your name, assignment, issue category, and
 description. The tracker shows your request ID, status, waiting time, and queue
 position. The active queue has ten requests per page and refreshes every 15
 seconds while the tab is visible; Refresh also updates the tracker.
+Request details and position arrive together from `/api/requests/{id}/tracking`,
+so the tracker uses one read and stays consistent while a TA changes the status.
 
 The app remembers only the request ID in the current tab's session storage,
 so tracking can resume after a reload. You can also enter an ID manually.
@@ -160,6 +162,7 @@ Authentication and public-demo safeguards are still future work.
 | GET | `/api/requests` | List a filtered page of requests |
 | GET | `/api/requests/{id}` | Read request details and status |
 | GET | `/api/requests/{id}/position` | Read its position among pending requests |
+| GET | `/api/requests/{id}/tracking` | Read request details and position in one snapshot |
 | GET | `/api/analytics` | Read aggregate metrics and chart data |
 | POST | `/api/requests/{id}/claim` | Assign an unclaimed pending request to a TA |
 | POST | `/api/requests/{id}/start` | Start work on the assigned request |
@@ -185,7 +188,9 @@ Queue queries accept `assignment` (exact match), `issue_category`, and `status`,
 plus `limit` (1-100) and a non-negative `offset`. The response contains `items`,
 `total`, `limit`, and `offset`. The default queue excludes resolved requests;
 use `?status=resolved` for history. Page rows and totals come from the same
-database snapshot during concurrent updates. Unsupported input returns 422,
+database snapshot during concurrent updates. Matching IDs are counted and
+sorted before full request details are loaded for the requested page.
+Unsupported input returns 422,
 missing IDs return 404, conflicting actions return 409, and database failures return 503.
 These responses and their JSON shapes are also listed in `/docs`.
 

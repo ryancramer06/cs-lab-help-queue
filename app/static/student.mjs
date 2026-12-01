@@ -122,7 +122,7 @@ function adoptRequest(request) {
   if (request.status === "resolved" && element("form-message").classList.contains("success")) {
     showMessage(element("form-message"));
   }
-  if (state.hasLoaded) renderQueue();
+  if (state.hasLoaded && changed) renderQueue();
   updateFormState();
 }
 
@@ -176,21 +176,11 @@ async function refreshTracking(id = state.trackedId, manual = false) {
   element("track-button").disabled = true;
   if (manual || !state.trackedRequest) element("track-button").textContent = "Loading…";
   try {
-    const request = await apiRequest(`/api/requests/${id}`);
-    let position = null;
-    let positionFailed = false;
-    if (request.status === "pending") {
-      try {
-        position = (await apiRequest(`/api/requests/${id}/position`)).position;
-      } catch {
-        positionFailed = true;
-      }
-    }
+    const { request, position } = await apiRequest(`/api/requests/${id}/tracking`);
     if (version !== state.trackingVersion) return;
     adoptRequest(request);
     renderTracking(request, position);
-    showMessage(element("tracking-message"), positionFailed ?
-      "Status updated, but the queue position couldn’t load. Use Refresh to try again." : "", "error");
+    showMessage(element("tracking-message"));
   } catch (error) {
     if (version !== state.trackingVersion) return;
     if (error.status === 404) {
