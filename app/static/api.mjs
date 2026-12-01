@@ -20,7 +20,10 @@ export async function apiRequest(path, { method = "GET", body } = {}) {
     const data = await response.json().catch(() => null);
     if (!response.ok) {
       const details = Array.isArray(data?.detail) ? data.detail : [];
-      const message = typeof data?.detail === "string" ? data.detail : "Please check the request details and try again.";
+      // A proxy may return an HTML error page even though the API normally returns JSON.
+      const fallback = response.status >= 500 ? "The lab server is unavailable. Please try again shortly." :
+        "Please check the request details and try again.";
+      const message = typeof data?.detail === "string" ? data.detail : fallback;
       throw new ApiError(message, response.status, details);
     }
     if (data === null) throw new ApiError("The server returned an unreadable response.");
