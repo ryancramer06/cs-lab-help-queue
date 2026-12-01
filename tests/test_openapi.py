@@ -12,6 +12,7 @@ from app.main import create_app
         ("post", "/api/requests", {"201", "422", "503"}),
         ("get", "/api/requests/{request_id}", {"200", "404", "422", "503"}),
         ("get", "/api/requests/{request_id}/position", {"200", "404", "422", "503"}),
+        ("get", "/api/requests/{request_id}/tracking", {"200", "404", "422", "503"}),
         ("post", "/api/requests/{request_id}/claim", {"200", "404", "409", "422", "503"}),
         ("post", "/api/requests/{request_id}/start", {"200", "404", "409", "422", "503"}),
         ("post", "/api/requests/{request_id}/resolve", {"200", "404", "409", "422", "503"}),

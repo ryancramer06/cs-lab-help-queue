@@ -48,7 +48,7 @@ def test_submission_rejects_server_controlled_fields(api_client, request_payload
     assert api_client.post("/api/requests", json=request_payload).status_code == 422
 
 
-@pytest.mark.parametrize("suffix", ["", "/position"])
+@pytest.mark.parametrize("suffix", ["", "/position", "/tracking"])
 def test_missing_request_returns_not_found(api_client, suffix):
     response = api_client.get(f"/api/requests/999999{suffix}")
     assert response.status_code == 404
@@ -57,7 +57,7 @@ def test_missing_request_returns_not_found(api_client, suffix):
 
 
 @pytest.mark.parametrize("request_id", [0, 2**31, 10**100])
-@pytest.mark.parametrize("action", [None, "position", "claim", "start", "resolve"])
+@pytest.mark.parametrize("action", [None, "position", "tracking", "claim", "start", "resolve"])
 def test_request_id_must_fit_the_database_key_range(api_client, request_id, action):
     path = f"/api/requests/{request_id}"
     if action in ("claim", "start", "resolve"):
@@ -177,6 +177,22 @@ def test_position_counts_pending_requests_across_pages(api_client, queue_records
         assert response.json() == {"request_id": request["id"], "position": position}
     resolved = queue_records[2]
     assert api_client.get(f'/api/requests/{resolved["id"]}/position').json()["position"] is None
+
+
+def test_tracking_returns_request_details_and_position_through_the_workflow(api_client, request_payload):
+    assert api_client.post("/api/requests", json=request_payload).status_code == 201
+    record = api_client.post("/api/requests", json=request_payload).json()
+    path = f'/api/requests/{record["id"]}'
+    response = api_client.get(f"{path}/tracking")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"request": record, "position": 2}
+    for action in ("claim", "start", "resolve"):
+        result = api_client.post(f"{path}/{action}", json={"ta_name": "Alex Example"})
+        assert result.status_code == 200
+        assert api_client.get(f"{path}/tracking").json() == {
+            "request": result.json(), "position": 2 if action == "claim" else None,
+        }
 
 
 def test_claim_assigns_a_ta_without_starting_work(api_client, request_payload):

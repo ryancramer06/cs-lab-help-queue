@@ -4,7 +4,7 @@ from sqlalchemy import Select, and_, case, func, or_, select, true, update
 from sqlalchemy.orm import Session, aliased
 
 from app.models import HelpRequest, IssueCategory, RequestStatus
-from app.schemas import HelpRequestCreate, QueuePosition
+from app.schemas import HelpRequestCreate, HelpRequestRead, QueuePosition, RequestTracking
 
 
 def create_request(session: Session, submission: HelpRequestCreate) -> HelpRequest:
@@ -89,8 +89,7 @@ def get_request_page(
     return [request for request, _ in rows if request is not None], rows[0][1]
 
 
-def get_queue_position(session: Session, request_id: int) -> QueuePosition | None:
-    request = aliased(HelpRequest)
+def _queue_position_expression(request):
     earlier = or_(
         HelpRequest.created_at < request.created_at,
         and_(HelpRequest.created_at == request.created_at, HelpRequest.id < request.id),
@@ -101,13 +100,29 @@ def get_queue_position(session: Session, request_id: int) -> QueuePosition | Non
         )
         .correlate(request).scalar_subquery()
     )
-    # Read the student's status and the waiting count in one snapshot, just like the queue page.
+    return case((request.status == RequestStatus.PENDING, waiting_ahead + 1)).label("position")
+
+
+def get_queue_position(session: Session, request_id: int) -> QueuePosition | None:
+    request = aliased(HelpRequest)
     statement = select(
-        request.id.label("request_id"),
-        case((request.status == RequestStatus.PENDING, waiting_ahead + 1)).label("position"),
+        request.id.label("request_id"), _queue_position_expression(request),
     ).where(request.id == request_id)
     row = session.execute(statement).one_or_none()
     return QueuePosition(request_id=row.request_id, position=row.position) if row is not None else None
+
+
+def get_request_tracking(session: Session, request_id: int) -> RequestTracking | None:
+    request = aliased(HelpRequest)
+    # Status and position come from one read, even if a TA starts work during the request.
+    statement = (
+        select(request, _queue_position_expression(request)).where(request.id == request_id)
+        .execution_options(populate_existing=True)
+    )
+    row = session.execute(statement).one_or_none()
+    if row is None:
+        return None
+    return RequestTracking(request=HelpRequestRead.model_validate(row[0]), position=row.position)
 
 
 def claim_request(session: Session, request_id: int, ta_name: str) -> HelpRequest | None:

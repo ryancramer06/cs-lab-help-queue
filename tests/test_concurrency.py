@@ -146,7 +146,8 @@ def test_queue_rows_and_total_use_the_same_snapshot(concurrent_settings, request
         assert client.get("/api/requests").json()["total"] == 0
 
 
-def test_position_and_request_status_use_the_same_snapshot(concurrent_settings, request_payload):
+@pytest.mark.parametrize("endpoint", ["position", "tracking"])
+def test_position_and_request_status_use_the_same_snapshot(concurrent_settings, request_payload, endpoint):
     application = create_app(concurrent_settings)
     writer = create_database_engine(concurrent_settings)
     changed = False
@@ -173,15 +174,21 @@ def test_position_and_request_status_use_the_same_snapshot(concurrent_settings, 
 
         event.listen(reader, "after_cursor_execute", start_after_position_select)
         try:
-            response = client.get(f'/api/requests/{second["id"]}/position')
+            response = client.get(f'/api/requests/{second["id"]}/{endpoint}')
         finally:
             event.remove(reader, "after_cursor_execute", start_after_position_select)
             writer.dispose()
 
         assert changed
         assert response.status_code == 200
-        assert response.json() == {"request_id": second["id"], "position": 2}
-        assert client.get(f'/api/requests/{second["id"]}/position').json()["position"] is None
+        assert response.json()["position"] == 2
+        if endpoint == "tracking":
+            assert response.json()["request"]["id"] == second["id"]
+            assert response.json()["request"]["status"] == "pending"
+        latest = client.get(f'/api/requests/{second["id"]}/{endpoint}').json()
+        assert latest["position"] is None
+        if endpoint == "tracking":
+            assert latest["request"]["status"] == "in_progress"
 
 
 def test_analytics_totals_and_breakdowns_use_one_snapshot(concurrent_settings, request_payload):

@@ -70,6 +70,11 @@ class QueuePosition(BaseModel):
     position: int | None
 
 
+class RequestTracking(BaseModel):
+    request: HelpRequestRead
+    position: int | None
+
+
 class TaAction(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 

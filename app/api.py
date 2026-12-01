@@ -9,10 +9,11 @@ from app.database import get_session
 from app.models import HelpRequest
 from app.requests import (
     claim_request, create_request, get_queue_position, get_request, get_request_page,
-    resolve_request, start_request,
+    get_request_tracking, resolve_request, start_request,
 )
 from app.schemas import (
-    ApiError, HelpRequestCreate, HelpRequestPage, HelpRequestRead, QueuePosition, RequestListQuery, TaAction,
+    ApiError, HelpRequestCreate, HelpRequestPage, HelpRequestRead, QueuePosition, RequestListQuery,
+    RequestTracking, TaAction,
 )
 
 
@@ -69,6 +70,15 @@ def read_queue_position(request_id: RequestId, session: DatabaseSession) -> Queu
     if position is None:
         raise HTTPException(status_code=404, detail="Help request not found")
     return position
+
+
+@router.get("/{request_id}/tracking", response_model=RequestTracking, responses=NOT_FOUND_RESPONSE)
+def read_tracking(request_id: RequestId, session: DatabaseSession) -> RequestTracking:
+    """Read request details and queue position from the same database snapshot."""
+    tracking = get_request_tracking(session, request_id)
+    if tracking is None:
+        raise HTTPException(status_code=404, detail="Help request not found")
+    return tracking
 
 
 def _save_action(
