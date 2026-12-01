@@ -1,6 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from threading import Barrier
+from threading import Barrier, Event
 from uuid import uuid4
 
 from alembic import command
@@ -17,6 +17,7 @@ from app.config import Settings
 from app.database import create_database_engine
 from app.main import create_app
 from app.models import HelpRequest, RequestStatus
+from app.requests import claim_request
 from scripts.seed_demo import seed_demo_data
 
 
@@ -72,6 +73,76 @@ def test_only_one_of_two_simultaneous_http_claims_succeeds(concurrent_settings, 
         stored = client.get(f'/api/requests/{request["id"]}').json()
     assert stored["assigned_ta"] == winner["assigned_ta"]
     assert stored["claimed_at"] == winner["claimed_at"]
+
+
+@pytest.mark.parametrize(
+    "action,setup_actions,timestamp",
+    [("start", ["claim"], "started_at"), ("resolve", ["claim", "start"], "resolved_at")],
+)
+def test_duplicate_simultaneous_transitions_preserve_the_winner(
+    concurrent_settings, request_payload, action, setup_actions, timestamp
+):
+    actor = {"ta_name": "Alex Example"}
+    with TestClient(create_app(concurrent_settings)) as client:
+        record = client.post("/api/requests", json=request_payload).json()
+        path = f'/api/requests/{record["id"]}'
+        for setup_action in setup_actions:
+            assert client.post(f"{path}/{setup_action}", json=actor).status_code == 200
+    barrier = Barrier(2)
+
+    def attempt_transition():
+        with TestClient(create_app(concurrent_settings)) as client:
+            barrier.wait(timeout=10)
+            response = client.post(f"{path}/{action}", json=actor)
+            return response.status_code, response.json()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(attempt_transition) for _ in range(2)]
+        results = [future.result(timeout=20) for future in futures]
+
+    assert sorted(code for code, _ in results) == [200, 409]
+    winner = next(body for code, body in results if code == 200)
+    assert winner[timestamp] is not None
+    with TestClient(create_app(concurrent_settings)) as client:
+        assert client.get(path).json() == winner
+        assert client.get(f"{path}/position").json()["position"] is None
+
+
+def test_rolled_back_claim_does_not_block_the_next_ta(concurrent_settings, request_payload):
+    application = create_app(concurrent_settings)
+    writer = create_database_engine(concurrent_settings)
+    update_started = Event()
+    actor = {"ta_name": "Jordan Example"}
+    try:
+        with TestClient(application) as client:
+            record = client.post("/api/requests", json=request_payload).json()
+            path = f'/api/requests/{record["id"]}'
+            reader = application.state.session_factory.kw["bind"]
+
+            def observe_claim(connection, cursor, statement, parameters, context, executemany):
+                if statement.lstrip().startswith("UPDATE help_requests"):
+                    update_started.set()
+
+            event.listen(reader, "before_cursor_execute", observe_claim)
+            try:
+                with Session(writer) as first_ta, ThreadPoolExecutor(max_workers=1) as pool:
+                    assert claim_request(first_ta, record["id"], "Alex Example") is not None
+                    future = pool.submit(client.post, f"{path}/claim", json=actor)
+                    try:
+                        assert update_started.wait(timeout=10)
+                        assert not future.done()
+                    finally:
+                        # Release the uncommitted row lock even when an assertion fails.
+                        first_ta.rollback()
+                    response = future.result(timeout=20)
+            finally:
+                event.remove(reader, "before_cursor_execute", observe_claim)
+
+            assert response.status_code == 200
+            assert response.json()["assigned_ta"] == actor["ta_name"]
+            assert client.get(path).json() == response.json()
+    finally:
+        writer.dispose()
 
 
 def test_queue_rows_and_total_use_the_same_snapshot(concurrent_settings, request_payload):
