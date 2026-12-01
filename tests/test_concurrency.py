@@ -1,53 +1,17 @@
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from threading import Barrier, Event
-from uuid import uuid4
 
-from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import event, func, insert, select, text, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
-from sqlalchemy.engine import make_url
-from sqlalchemy.schema import CreateSchema, DropSchema
 
-from app.config import Settings
 from app.database import create_database_engine
 from app.main import create_app
 from app.models import HelpRequest, RequestStatus
 from app.requests import claim_request
 from scripts.seed_demo import seed_demo_data
-
-
-@pytest.fixture
-def concurrent_settings(postgres_settings):
-    # Separate connections cannot see the uncommitted schemas used by other tests.
-    # Commit this uniquely named test schema, then remove only that schema afterward.
-    schema_name = f"test_claim_{uuid4().hex}"
-    admin_engine = create_database_engine(postgres_settings)
-    with admin_engine.begin() as connection:
-        connection.execute(CreateSchema(schema_name))
-
-    url = make_url(postgres_settings.database_url.get_secret_value()).update_query_dict(
-        {"options": f"-csearch_path={schema_name}"}
-    )
-    settings = Settings(_env_file=None, database_url=url.render_as_string(hide_password=False))
-    engine = create_database_engine(settings)
-    try:
-        with engine.begin() as connection:
-            config = Config(Path(__file__).resolve().parents[1] / "alembic.ini")
-            config.attributes["connection"] = connection
-            command.upgrade(config, "head")
-        yield settings
-    finally:
-        engine.dispose()
-        try:
-            with admin_engine.begin() as connection:
-                connection.execute(DropSchema(schema_name, cascade=True))
-        finally:
-            admin_engine.dispose()
 
 
 def test_only_one_of_two_simultaneous_http_claims_succeeds(concurrent_settings, request_payload):

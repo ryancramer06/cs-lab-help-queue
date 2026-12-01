@@ -7,7 +7,8 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from sqlalchemy.schema import CreateSchema
+from sqlalchemy.engine import make_url
+from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -37,6 +38,34 @@ def postgres_settings() -> Settings:
     if not database_url:
         pytest.skip("Set TEST_DATABASE_URL to run the PostgreSQL connection test")
     return Settings(_env_file=None, database_url=database_url)
+
+
+@pytest.fixture
+def concurrent_settings(postgres_settings):
+    # These tests need committed rows that separate connections can see.
+    schema_name = f"test_workflow_{uuid4().hex}"
+    admin_engine = create_database_engine(postgres_settings)
+    with admin_engine.begin() as connection:
+        connection.execute(CreateSchema(schema_name))
+
+    url = make_url(postgres_settings.database_url.get_secret_value()).update_query_dict(
+        {"options": f"-csearch_path={schema_name}"}
+    )
+    settings = Settings(_env_file=None, database_url=url.render_as_string(hide_password=False))
+    engine = create_database_engine(settings)
+    try:
+        with engine.begin() as connection:
+            config = Config(Path(__file__).resolve().parents[1] / "alembic.ini")
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+        yield settings
+    finally:
+        engine.dispose()
+        try:
+            with admin_engine.begin() as connection:
+                connection.execute(DropSchema(schema_name, cascade=True))
+        finally:
+            admin_engine.dispose()
 
 
 @pytest.fixture
