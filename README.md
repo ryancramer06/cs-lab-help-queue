@@ -6,9 +6,9 @@ for help and help TAs manage requests during busy lab sessions.
 
 ## Development status
 
-Phase 7: the student queue, TA workspace, and analytics dashboard are implemented.
-Analytics includes request totals, wait and resolution averages, category and
-assignment breakdowns, and daily activity. Reliability review is the next phase.
+Phase 8: workflow and reliability checks cover the student queue, TA actions,
+and analytics. Tests include concurrent transitions, rollback after commit
+failures, and browser request-client failures. UI refinement is the next phase.
 
 ## Features
 
@@ -250,16 +250,31 @@ Remove-Item Env:TEST_DATABASE_URL
 
 PostgreSQL tests skip when `TEST_DATABASE_URL` is unset. Most use temporary
 schemas inside transactions and roll them back after each test, including
-migration downgrade tests. The concurrency test uses a committed temporary
-schema so independent connections can compete, then removes that schema.
+migration downgrade tests. Concurrency and transaction-recovery tests use
+committed temporary schemas so independent connections can see the same data,
+then remove those schemas.
 Tests cover validation, persistence, filters, positions, status transitions,
-simultaneous claims, consistent analytics snapshots, duration calculations,
-UTC activity grouping, and safe demo seeding. The test client uses
+simultaneous claim/start/resolve attempts, consistent analytics snapshots,
+duration calculations, UTC activity grouping, and safe demo seeding. Deferred
+test-only database triggers force failures at commit time to verify that rows
+and lifecycle timestamps roll back and later requests can succeed. The test client uses
 [HTTPX2](https://www.starlette.io/testclient/),
 as supported by the installed Starlette version.
 
-GitHub Actions runs the suite against a temporary PostgreSQL 18 service on
-pushes to `main` and pull requests targeting `main`.
+Install Node.js 24+ to run the browser request-client tests:
+
+```powershell
+node --test tests/frontend/api.test.mjs
+```
+
+These use the [built-in Node.js test runner](https://nodejs.org/docs/latest-v24.x/api/test.html).
+No npm packages or frontend build are needed. They check JSON handling,
+validation feedback, server errors, timeouts, and the rule that writes are
+never retried automatically. The tests mock HTTP responses and the clock;
+page interactions and visual layouts still need browser checks.
+
+GitHub Actions runs both suites on pushes to `main` and pull requests targeting
+`main`, using PostgreSQL 18, Python 3.12, and Node.js 24.
 For frontend changes, also check student submission and tracking, TA claiming
 through resolution, filters and history, competing claims, pagination, reload
 restoration, connection recovery, and desktop/mobile layouts in a browser.
