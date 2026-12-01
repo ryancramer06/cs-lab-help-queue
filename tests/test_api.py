@@ -108,6 +108,20 @@ def test_queue_lists_active_requests_with_page_totals(api_client, queue_records)
     assert [item["id"] for item in page["items"]] == [queue_records[1]["id"]]
 
 
+def test_queue_pages_keep_full_request_details_and_do_not_repeat_rows(api_client, request_payload):
+    records = [api_client.post("/api/requests", json={
+        **request_payload, "description": f"Fictional code trace {number}: " + "x" * 900,
+    }).json() for number in range(13)]
+    returned = []
+    for offset in (0, 5, 10):
+        response = api_client.get("/api/requests", params={"limit": 5, "offset": offset})
+        assert response.status_code == 200
+        assert response.json()["total"] == 13
+        returned.extend(response.json()["items"])
+    assert returned == records
+    assert len({record["id"] for record in returned}) == 13
+
+
 def test_queue_filters_combine_and_trim_assignment(api_client, queue_records):
     response = api_client.get(
         "/api/requests", params={"assignment": " Lab 3 ", "issue_category": "debugging", "status": "pending"}

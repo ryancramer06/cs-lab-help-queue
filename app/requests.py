@@ -69,18 +69,21 @@ def get_request_page(
     status: RequestStatus | None = None, active_only: bool = False,
 ) -> tuple[list[HelpRequest], int]:
     _validate_pagination(limit, offset)
-    matching = _filtered_requests(assignment, issue_category, status, active_only).cte("matching_requests")
+    # Count and sort narrow rows; load descriptions only for the page being returned.
+    matching = (
+        _filtered_requests(assignment, issue_category, status, active_only)
+        .with_only_columns(HelpRequest.id, HelpRequest.created_at).cte("matching_requests")
+    )
     page = (
         select(matching).order_by(matching.c.created_at, matching.c.id)
         .limit(limit).offset(offset).subquery("request_page")
     )
     totals = select(func.count().label("total")).select_from(matching).subquery("request_totals")
-    request = aliased(HelpRequest, page)
     # One statement gives both reads the same snapshot. Keep the count even if the page is empty.
     statement = (
-        select(request, totals.c.total)
-        .select_from(totals.outerjoin(page, true()))
-        .order_by(request.created_at, request.id)
+        select(HelpRequest, totals.c.total)
+        .select_from(totals.outerjoin(page, true()).outerjoin(HelpRequest, HelpRequest.id == page.c.id))
+        .order_by(HelpRequest.created_at, HelpRequest.id)
     )
     rows = session.execute(statement).all()
     return [request for request, _ in rows if request is not None], rows[0][1]
