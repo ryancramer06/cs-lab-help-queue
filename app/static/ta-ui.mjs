@@ -27,7 +27,7 @@ export function createTaCard(request, onAction) {
   return card;
 }
 
-export function updateTaCard(card, request, taName, { enabled = false, busy = null } = {}) {
+export function updateTaCard(card, request, taName, { enabled = false, loading = false, busy = null } = {}) {
   // Keep the same nodes across polls so open descriptions and text selection survive.
   setText(card.student, request.student_name);
   setText(card.number, `Request #${request.id}`);
@@ -58,7 +58,8 @@ export function updateTaCard(card, request, taName, { enabled = false, busy = nu
   const progressLabels = { claim: "Claiming…", start: "Starting…", resolve: "Resolving…" };
   for (const [name, button] of Object.entries(card.buttons)) {
     button.hidden = name !== action;
-    button.disabled = !enabled || !taName || Boolean(busy);
+    button.disabled = !enabled || !taName;
+    button.setAttribute("aria-disabled", String(loading || Boolean(busy)));
     const pending = busy?.id === request.id && busy.action === name;
     setText(button, pending ? progressLabels[name] : labels[name]);
     button.setAttribute("aria-label", `${pending ? progressLabels[name] : labels[name]} request #${request.id}`);

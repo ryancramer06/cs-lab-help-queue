@@ -25,14 +25,18 @@ function updateIdentity() {
 
 function updateControls() {
   const blocked = state.loading || Boolean(state.busy);
-  element("previous-page").disabled = blocked || state.offset === 0;
-  element("next-page").disabled = blocked || state.offset + pageSize >= state.total;
-  element("refresh-requests").disabled = blocked;
+  element("previous-page").disabled = state.offset === 0;
+  element("next-page").disabled = state.offset + pageSize >= state.total;
+  for (const id of ["previous-page", "next-page", "refresh-requests"]) {
+    element(id).setAttribute("aria-disabled", String(blocked));
+  }
+  element("refresh-requests").textContent = state.loading ? "Refreshing…" : "Refresh";
+  element("ta-request-list").setAttribute("aria-busy", String(state.loading));
   element("identity-fields").disabled = Boolean(state.busy);
   element("filter-fields").disabled = Boolean(state.busy);
   for (const request of state.items) {
     updateTaCard(cards.get(request.id), request, state.taName, {
-      enabled: !blocked && !state.stale, busy: state.busy,
+      enabled: !state.stale, loading: state.loading, busy: state.busy,
     });
   }
 }
@@ -46,7 +50,6 @@ function renderRequests() {
       card = createTaCard(request, runAction);
       cards.set(request.id, card);
     }
-    updateTaCard(card, request, state.taName);
     if (list.children[index] !== card.root) list.insertBefore(card.root, list.children[index] || null);
   });
   for (const [id, card] of cards) {
@@ -197,8 +200,11 @@ element("reset-filters").addEventListener("click", () => {
   showMessage(element("action-message"));
   void refreshRequests();
 });
-element("refresh-requests").addEventListener("click", refreshRequests);
+element("refresh-requests").addEventListener("click", () => {
+  if (!state.loading) void refreshRequests();
+});
 async function changePage(offset) {
+  if (state.loading || state.busy) return;
   const button = document.activeElement;
   state.offset = offset;
   if (await refreshRequests()) {

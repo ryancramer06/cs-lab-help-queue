@@ -16,9 +16,14 @@ let refreshTimer;
 let lastAnnouncement = "";
 
 function updatePageButtons() {
-  element("previous-page").disabled = state.queueLoading || state.offset === 0;
-  element("next-page").disabled = state.queueLoading || state.offset + pageSize >= state.total;
-  element("refresh-queue").disabled = state.queueLoading;
+  element("previous-page").disabled = state.offset === 0;
+  element("next-page").disabled = state.offset + pageSize >= state.total;
+  // Temporary loading states keep the focused control in the tab order.
+  for (const id of ["previous-page", "next-page", "refresh-queue"]) {
+    element(id).setAttribute("aria-disabled", String(state.queueLoading));
+  }
+  element("refresh-queue").textContent = state.queueLoading ? "Refreshing…" : "Refresh";
+  element("queue-list").setAttribute("aria-busy", String(state.queueLoading));
 }
 
 function renderQueue() {
@@ -160,7 +165,7 @@ function clearTracking() {
   element("tracking-empty").hidden = false;
   element("tracking-empty").textContent = "After you join, your status and queue position will appear here.";
   element("stop-tracking").hidden = true;
-  element("track-button").disabled = false;
+  element("track-button").setAttribute("aria-disabled", "false");
   element("track-button").textContent = "Track";
   element("tracking-announcement").textContent = "";
   lastAnnouncement = "";
@@ -173,7 +178,7 @@ async function refreshTracking(id = state.trackedId, manual = false) {
   if (!id || (!manual && state.trackingLoading)) return;
   const version = ++state.trackingVersion;
   state.trackingLoading = true;
-  element("track-button").disabled = true;
+  element("track-button").setAttribute("aria-disabled", "true");
   if (manual || !state.trackedRequest) element("track-button").textContent = "Loading…";
   try {
     const { request, position } = await apiRequest(`/api/requests/${id}/tracking`);
@@ -194,7 +199,7 @@ async function refreshTracking(id = state.trackedId, manual = false) {
   } finally {
     if (version === state.trackingVersion) {
       state.trackingLoading = false;
-      element("track-button").disabled = false;
+      element("track-button").setAttribute("aria-disabled", "false");
       element("track-button").textContent = "Track";
     }
   }
@@ -258,8 +263,11 @@ form.addEventListener("submit", async (event) => {
 element("description").addEventListener("input", (event) => {
   element("description-count").textContent = `${event.target.value.length} / 1000`;
 });
-element("refresh-queue").addEventListener("click", refreshAll);
+element("refresh-queue").addEventListener("click", () => {
+  if (!state.queueLoading) void refreshAll();
+});
 async function changePage(offset) {
+  if (state.queueLoading) return;
   const button = document.activeElement;
   state.offset = offset;
   if (await refreshQueue()) {
