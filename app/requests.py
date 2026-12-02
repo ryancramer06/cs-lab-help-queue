@@ -10,9 +10,8 @@ from app.schemas import HelpRequestCreate, HelpRequestRead, QueuePosition, Reque
 def create_request(session: Session, submission: HelpRequestCreate) -> HelpRequest:
     request = HelpRequest(**submission.model_dump())
     session.add(request)
-    # Fetch the generated ID and defaults now, but let the caller decide when to commit.
+    # PostgreSQL returns the ID and defaults with the INSERT; the caller still owns the commit.
     session.flush()
-    session.refresh(request)
     return request
 
 

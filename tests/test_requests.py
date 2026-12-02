@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import pytest
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.models import IssueCategory, RequestStatus
@@ -44,6 +45,28 @@ def test_create_and_retrieve_a_committed_request(request_session, submission):
     assert stored.description == submission.description
     assert stored.status == RequestStatus.PENDING
     assert stored.created_at.utcoffset() is not None
+
+
+def test_creation_returns_generated_defaults_without_reading_the_row_again(
+    request_session, submission
+):
+    statements = []
+    connection = request_session.connection()
+
+    def capture_statement(connection, cursor, statement, parameters, context, executemany):
+        statements.append(statement.lstrip().split(None, 1)[0].upper())
+
+    event.listen(connection, "before_cursor_execute", capture_statement)
+    try:
+        request = create_request(request_session, submission)
+        assert request.id > 0
+        assert request.status == RequestStatus.PENDING
+        assert request.created_at.utcoffset() is not None
+        assert request.assigned_ta is None
+    finally:
+        event.remove(connection, "before_cursor_execute", capture_statement)
+
+    assert statements == ["INSERT"]
 
 
 def test_get_request_returns_none_for_a_missing_id(request_session):
