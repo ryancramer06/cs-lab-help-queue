@@ -231,6 +231,7 @@ form.addEventListener("submit", async (event) => {
   if (state.submitting || fields.disabled || !form.reportValidity()) return;
   clearFieldErrors();
   showMessage(element("form-message"));
+  const focusedElement = document.activeElement;
   const payload = Object.fromEntries([...new FormData(form)].map(([name, value]) => [name, String(value).trim()]));
   state.submitting = true;
   fields.disabled = true;
@@ -247,8 +248,12 @@ form.addEventListener("submit", async (event) => {
     showMessage(element("form-message"), `Request #${request.id} submitted. You’re in the queue.`, "success");
     state.offset = 0;
     await refreshAll();
-    element("tracking-title").focus({ preventScroll: true });
-    element("tracking").scrollIntoView({ block: "nearest" });
+    // A slow refresh shouldn't interrupt a student who has moved to another control.
+    if (state.trackedId === request.id &&
+        (document.activeElement === focusedElement || document.activeElement === document.body)) {
+      element("tracking-title").focus({ preventScroll: true });
+      element("tracking").scrollIntoView({ block: "nearest" });
+    }
   } catch (error) {
     firstInvalid = displayFieldErrors(error.details || []);
     showMessage(element("form-message"), error.status === 0 ?
