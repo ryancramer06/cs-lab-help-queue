@@ -6,9 +6,11 @@ for help and help TAs manage requests during busy lab sessions.
 
 ## Development status
 
-Phase 8: workflow and reliability checks cover the student queue, TA actions,
-and analytics. Tests include concurrent transitions, rollback after commit
-failures, and browser request-client failures. UI refinement is the next phase.
+Phase 9: responsive layout, keyboard navigation, and loading feedback are
+refined across the student queue, TA workspace, and analytics. Workflow and
+reliability tests cover concurrent transitions, transaction rollback, and
+browser request-client failures. Deployment and public-demo safeguards are
+the next phase.
 
 ## Features
 
@@ -19,6 +21,10 @@ failures, and browser request-client failures. UI refinement is the next phase.
 - TA workspace with assignment controls, wait times, filters, and resolved history.
 - Analytics dashboard with metric cards, bar charts, and an accessible daily-count table.
 - Fictional demo data generator that refuses to overwrite an existing queue.
+
+The interface includes skip links, visible keyboard focus, screen-reader labels
+for queue fields, and a compact tracker on small screens. Temporary refreshes
+keep focused controls in place, indicate loading, and block repeated actions.
 
 ## Stack
 
