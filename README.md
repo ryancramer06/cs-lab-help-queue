@@ -4,9 +4,11 @@ A programming-lab help queue inspired by my experience as a computer science
 teaching assistant. Students can explain where they are stuck and follow their
 place in line; TAs can coordinate help without claiming the same request twice.
 
-**Status:** Phase 10 is in progress. The public-demo safeguards and deployment
-configuration are ready. A live URL and verification on the hosting provider
-are pending account setup.
+[Live demo](https://cs-lab-help-queue.onrender.com/)
+
+**Status:** The ten-phase project is implemented and deployed. The public demo
+uses fictional data and is read-only; the complete submission and TA workflows
+are available when running the app locally.
 
 ## Features
 
@@ -18,7 +20,7 @@ are pending account setup.
 
 ## Screenshots
 
-Captured from the local read-only demo with fictional information.
+Captured from the deployed read-only demo with fictional information.
 
 ![Student queue](screenshots/student-queue.jpg)
 
@@ -75,7 +77,9 @@ Using the executable directly avoids changing PowerShell's activation policy.
 | `DEMO_MODE` | `true` rejects all API writes; default `false` enables the local workflows |
 | `PORT` | Used by the demo startup command; default 8000 |
 
-Environment variables override `.env`. Invalid configuration prevents startup.
+Environment variables override `.env`. Invalid configuration prevents startup,
+including connection URLs containing raw whitespace or invisible formatting.
+Keep spaces in credentials or query parameters URL-encoded.
 
 - [Student queue](http://127.0.0.1:8000/)
 - [TA workspace](http://127.0.0.1:8000/ta)
@@ -126,15 +130,18 @@ The generator refuses to overwrite existing requests.
 
 ## Deployment: Render and Neon
 
-The repository includes `render.yaml` for a Free Render web service using
-Neon PostgreSQL. No Docker installation is needed. Hosting setup has not yet
-been completed.
+The [public demo](https://cs-lab-help-queue.onrender.com/) runs on a Free Render
+web service with Neon PostgreSQL. The repository's `render.yaml` reproduces this
+setup without a Docker installation.
 
 1. Create a **Free** [Neon account](https://console.neon.tech/) and a new PostgreSQL
    project dedicated to this demo. Keep its connection string private.
 2. Create a **Free** [Render account](https://dashboard.render.com/). Connect only
    `ryancramer06/cs-lab-help-queue`, then create a Blueprint from `render.yaml`.
-3. When prompted for `DATABASE_URL`, paste the Neon connection string into
+3. In Neon's **Connect** dialog, turn connection pooling off for the direct
+   connection used by startup migrations. Reveal the password and use **Copy
+   snippet**; avoid masked examples and formatted text selections. When prompted
+   for `DATABASE_URL`, paste that connection string into
    Render's secret environment field. Change only the leading `postgresql://`
    to `postgresql+psycopg://`; preserve credentials and SSL parameters such as
    `sslmode=require`. Do not commit this value or paste it into chat.
@@ -144,7 +151,7 @@ been completed.
    wait for passing GitHub checks.
 6. Open the assigned Render URL. Confirm `/api/config` reports `demo_mode: true`,
    all three views load, sample requests can be tracked, history filters work,
-   and API writes return 403. Record the live URL only after these checks pass.
+   and API writes return 403. These checks have passed on the linked demo.
 
 Render's Free web service sleeps after 15 minutes without inbound traffic; its
 next visit can take about a minute to start. Its Free PostgreSQL database
@@ -179,12 +186,11 @@ timeouts, and fail-closed mode detection. Test schemas are isolated and removed
 or rolled back. GitHub Actions runs PostgreSQL 18, Python 3.12, and Node.js 24.
 Page interactions and desktop/mobile layouts also receive browser checks.
 
-## Next steps
+## Future improvements
 
-Finish hosting account setup, verify the deployed application, and add its live
-URL. Future product improvements include lab sessions, campus authentication,
-and optional notifications. Phases 1–9 are implemented; Phase 10 remains open
-until deployment and final verification are complete.
+Possible additions include lab sessions, campus authentication, and optional
+notifications. Real lab use would also need access controls and a policy for
+retaining student information.
 
 ## License
 
