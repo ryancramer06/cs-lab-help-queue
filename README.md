@@ -1,14 +1,26 @@
 # CS Lab Help Queue
 
-A programming-lab help queue inspired by my experience as a computer science
-teaching assistant. Students can explain where they are stuck and follow their
-place in line; TAs can coordinate help without claiming the same request twice.
+A full-stack web application inspired by my experience as a computer science
+teaching assistant. Students describe where they are stuck and follow their
+place in line; TAs coordinate help, avoid duplicate claims, and track recurring
+issues across assignments.
 
-[Live demo](https://cs-lab-help-queue.onrender.com/)
+**[Live demo](https://cs-lab-help-queue.onrender.com/)** ·
+[TA workspace](https://cs-lab-help-queue.onrender.com/ta) ·
+[Analytics](https://cs-lab-help-queue.onrender.com/analytics) ·
+[API docs](https://cs-lab-help-queue.onrender.com/docs)
 
-**Status:** The ten-phase project is implemented and deployed. The public demo
-uses fictional data and is read-only; the complete submission and TA workflows
-are available when running the app locally.
+The deployed demo contains 85 fictional requests and is read-only. Run the app
+locally to submit, claim, start, and resolve requests. On Render's free plan,
+the first visit after inactivity may take about a minute to load.
+
+**Explore in two minutes:** Browse the student queue and track a visible request
+by its ID. Open the TA workspace, choose **Resolved history**, and filter by
+assignment or issue category. Visit analytics for wait times, resolution times,
+and daily request activity.
+
+[Screenshots](#screenshots) · [Technical details](#stack-and-design) ·
+[Local setup](#local-setup) · [Tests](#tests) · [Deployment](#deployment-render-and-neon)
 
 ## Features
 
@@ -49,11 +61,48 @@ updates prevent duplicate claims and invalid transitions. Queue rows and totals,
 tracking status and position, and analytics aggregates each use a consistent
 SQL statement snapshot.
 
+### Engineering highlights
+
+- **Concurrent TA actions:** [Conditional database updates](app/requests.py)
+  allow only one TA to claim an unassigned request. Competing claims return HTTP
+  409; [concurrency tests](tests/test_concurrency.py) exercise simultaneous HTTP
+  requests with separate connections, duplicate transitions, and rollback.
+- **Consistent analytics:** [PostgreSQL aggregates](app/analytics.py) calculate
+  totals, breakdowns, and durations in one statement. Incomplete time intervals
+  are excluded from averages, and activity dates use UTC.
+- **Recoverable interface:** The [vanilla JavaScript views](app/static/)
+  poll while visible, preserve previous results during failures, and reject
+  stale responses. Write requests are never automatically retried after an
+  uncertain outcome.
+- **Repeatable deployment:** [Alembic migrations](migrations/),
+  [automated checks](.github/workflows/tests.yml), and the
+  [demo startup script](scripts/start_demo.py) prepare the database and preserve
+  existing sample records across deployments.
+
+### API overview
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/requests` | Submit a validated help request |
+| `GET` | `/api/requests` | Paginated queue; filter by assignment, issue category, or status |
+| `GET` | `/api/requests/{id}/tracking` | Request details and queue position from one snapshot |
+| `POST` | `/api/requests/{id}/claim` | Assign an unclaimed request to a TA |
+| `POST` | `/api/requests/{id}/start` | Begin helping the assigned student |
+| `POST` | `/api/requests/{id}/resolve` | Resolve an in-progress request |
+| `GET` | `/api/analytics` | Totals, durations, breakdowns, and 14 days of activity |
+| `GET` | `/health/ready` | Check application and database readiness |
+
+The [generated API documentation](https://cs-lab-help-queue.onrender.com/docs)
+includes request bodies, validation rules, and response schemas. Read endpoints
+work on the public demo; write endpoints return HTTP 403 in demo mode.
+
 ## Local setup
 
-Install Python 3.12+, PostgreSQL, and Git. From the project folder in VS Code:
+Install Python 3.12+, PostgreSQL, and Git. In a PowerShell terminal:
 
 ```powershell
+git clone https://github.com/ryancramer06/cs-lab-help-queue.git
+Set-Location cs-lab-help-queue
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe scripts\setup_database.py
@@ -121,8 +170,8 @@ serialized so overlapping starts cannot seed twice.
 The public demo supports browsing, filters, pagination, manual request tracking,
 and analytics. Submission and TA actions are disabled in the interface and
 rejected with HTTP 403 by the server, including direct API calls. If the mode
-lookup fails, the interface keeps write controls disabled. Only the demo flag
-is exposed by `/api/config`.
+lookup fails, the interface keeps write controls disabled and retries the check
+on Refresh. Only the demo flag is exposed by `/api/config`.
 
 For sample data in an interactive **local** demo, migrate an empty demo database
 and run `python -m scripts.seed_demo --confirm-demo` with the project interpreter.
@@ -183,7 +232,8 @@ Tests cover validation, filtering, positions, status transitions, simultaneous
 claims/start/resolve attempts, transaction rollback, analytics calculations,
 migrations, demo write protection, startup preservation, HTTP failures,
 timeouts, and fail-closed mode detection. Test schemas are isolated and removed
-or rolled back. GitHub Actions runs PostgreSQL 18, Python 3.12, and Node.js 24.
+or rolled back. [GitHub Actions](https://github.com/ryancramer06/cs-lab-help-queue/actions/workflows/tests.yml)
+runs PostgreSQL 18, Python 3.12, and Node.js 24.
 Page interactions and desktop/mobile layouts also receive browser checks.
 
 ## Future improvements
