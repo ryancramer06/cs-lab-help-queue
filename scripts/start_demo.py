@@ -20,6 +20,25 @@ from scripts.seed_demo import seed_demo_data
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
+def safe_startup_reason(error: Exception) -> str:
+    """Classify failures without printing driver messages, URLs, or submitted data."""
+    if isinstance(error, CommandError):
+        return "migration configuration failed"
+    message = str(getattr(error, "orig", error)).lower()
+    for phrases, reason in (
+        (("password authentication failed", "authentication failed"), "database authentication failed"),
+        (("permission denied",), "database permissions are insufficient"),
+        (("could not translate host name", "name or service not known", "could not resolve"), "database hostname could not be resolved"),
+        (("lock timeout",), "database is busy with another transaction"),
+        (("timeout", "timed out"), "database connection timed out"),
+        (("ssl", "certificate", "channel binding"), "database TLS connection failed"),
+        (("connection refused",), "database server refused the connection"),
+    ):
+        if any(phrase in message for phrase in phrases):
+            return reason
+    return "database initialization failed"
+
+
 def initialize_demo(connection: Connection) -> int:
     """Run inside the caller's transaction; repeated starts preserve existing rows."""
     connection.execute(text("SET LOCAL lock_timeout = '5s'"))
@@ -52,8 +71,8 @@ def main() -> int:
     try:
         with engine.begin() as connection:
             count = initialize_demo(connection)
-    except (SQLAlchemyError, CommandError, ValueError):
-        print("Demo preparation failed. Check database access and migrations before retrying.")
+    except (SQLAlchemyError, CommandError, ValueError) as error:
+        print(f"Demo preparation failed: {safe_startup_reason(error)}. Check database access and migrations before retrying.", flush=True)
         return 1
     finally:
         engine.dispose()

@@ -1,6 +1,7 @@
 import pytest
+from unittest.mock import MagicMock
 from sqlalchemy import inspect, select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.models import HelpRequest
@@ -51,3 +52,35 @@ def test_startup_rejects_unsafe_mode_or_port_before_connecting(settings, monkeyp
     monkeypatch.setattr(start_demo, "create_database_engine", unexpected_connection)
     assert start_demo.main() == 1
     assert "test_password" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("driver_message,expected_reason", [
+    ("password authentication failed", "database authentication failed"),
+    ("permission denied for schema", "database permissions are insufficient"),
+    ("could not translate host name", "database hostname could not be resolved"),
+    ("canceling statement due to lock timeout", "database is busy with another transaction"),
+    ("connection timeout expired", "database connection timed out"),
+    ("SSL certificate verify failed", "database TLS connection failed"),
+    ("connection refused", "database server refused the connection"),
+    ("unexpected driver problem", "database initialization failed"),
+])
+def test_failed_startup_reports_a_safe_reason_and_never_serves(
+    settings, monkeypatch, capsys, driver_message, expected_reason
+):
+    monkeypatch.setattr(start_demo, "Settings", lambda: settings.model_copy(update={"demo_mode": True}))
+    monkeypatch.setenv("PORT", "8000")
+    engine = MagicMock()
+    engine.begin.return_value.__enter__.side_effect = OperationalError(
+        None, None, Exception(f"{driver_message}: postgresql://private_user:private_password@private_host/db")
+    )
+    monkeypatch.setattr(start_demo, "create_database_engine", lambda settings: engine)
+    server = MagicMock()
+    monkeypatch.setattr(start_demo.uvicorn, "run", server)
+
+    assert start_demo.main() == 1
+    output = capsys.readouterr().out
+    assert expected_reason in output
+    assert "private_" not in output
+    assert "postgresql://" not in output
+    engine.dispose.assert_called_once()
+    server.assert_not_called()
