@@ -86,6 +86,10 @@ function scheduleRefresh() {
 async function refreshRequests() {
   clearTimeout(refreshTimer);
   if (document.hidden || state.busy) return false;
+  if (state.appMode === "unavailable") {
+    state.appMode = "loading";
+    void loadAppMode().then((mode) => { state.appMode = mode; updateIdentity(); });
+  }
   const version = ++state.version;
   state.loading = true;
   updateControls();

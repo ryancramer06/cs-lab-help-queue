@@ -85,6 +85,12 @@ function scheduleRefresh() {
 async function refreshAll() {
   clearTimeout(refreshTimer);
   if (document.hidden) return;
+  if (state.appMode === "unavailable") {
+    // A failed mode check can recover without losing the student's form or tracking ID.
+    state.appMode = "loading";
+    updateFormState();
+    void loadAppMode().then((mode) => { state.appMode = mode; updateFormState(); });
+  }
   await Promise.allSettled([refreshQueue(), refreshTracking()]);
   scheduleRefresh();
 }
@@ -111,7 +117,7 @@ function updateFormState() {
       state.appMode === "demo" ? "Read-only demo" : "Submissions unavailable";
     element("form-footnote").textContent = state.appMode === "demo" ?
       "Browse the sample queue or track a fictional request using its ID. Try submissions in the local app." :
-      "Submissions stay disabled until the app mode is confirmed. Reload if the check fails.";
+      "Submissions stay disabled until the app mode is confirmed. Use Refresh if the check fails.";
     return;
   }
   const active = state.trackedRequest && state.trackedRequest.status !== "resolved";

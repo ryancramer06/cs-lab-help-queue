@@ -76,7 +76,7 @@ export async function loadAppMode() {
     return demo_mode ? "demo" : "interactive";
   } catch {
     // Keep writes disabled until the server confirms which mode is running.
-    showMessage(notice, "Couldn’t verify whether changes are allowed. Reload to try again; browsing is still available.", "error");
+    showMessage(notice, "Couldn’t verify whether changes are allowed. Use Refresh to try again; browsing is still available.", "error");
     return "unavailable";
   }
 }

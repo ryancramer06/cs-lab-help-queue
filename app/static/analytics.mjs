@@ -7,6 +7,7 @@ const shortNumber = new Intl.NumberFormat(undefined, { notation: "compact", maxi
 const utcDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 let hasLoaded = false;
 let loading = false;
+let appMode = "loading";
 let refreshTimer;
 
 function duration(seconds) {
@@ -102,6 +103,10 @@ function scheduleRefresh() {
 async function refreshAnalytics() {
   clearTimeout(refreshTimer);
   if (document.hidden || loading) return;
+  if (appMode === "unavailable") {
+    appMode = "loading";
+    void loadAppMode().then((mode) => { appMode = mode; });
+  }
   loading = true;
   // Keep the focused button in the tab order while the loading guard blocks repeat clicks.
   element("refresh-analytics").setAttribute("aria-disabled", "true");
@@ -136,5 +141,5 @@ window.addEventListener("pagehide", () => clearTimeout(refreshTimer));
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) void refreshAnalytics();
 });
-void loadAppMode();
+void loadAppMode().then((mode) => { appMode = mode; });
 void refreshAnalytics();
