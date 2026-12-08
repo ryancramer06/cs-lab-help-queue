@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: cs-lab-help-queue
+    runtime: python
+    plan: free
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: python -m scripts.start_demo
+    healthCheckPath: /health/ready
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.14
+      - key: DEMO_MODE
+        value: "true"
+      - key: DATABASE_CONNECT_TIMEOUT
+        value: "10"
+      - key: DATABASE_URL
+        sync: false
