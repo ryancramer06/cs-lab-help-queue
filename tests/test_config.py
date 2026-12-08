@@ -43,6 +43,19 @@ def test_invalid_database_configuration_is_rejected_without_showing_secrets(data
     assert "secret" not in str(error.value)
 
 
+@pytest.mark.parametrize("formatting", [" ", "\t", "\n", "\u00a0", "\u200b", "\ufeff"])
+def test_database_url_rejects_invisible_connection_snippet_formatting(formatting):
+    with pytest.raises(ValidationError) as error:
+        Settings(_env_file=None, database_url=f"postgresql+psycopg://user:private_secret@local{formatting}host/test")
+    assert "DATABASE_URL must be" in str(error.value)
+    assert "private_secret" not in str(error.value)
+
+
+def test_database_url_accepts_url_encoded_spaces():
+    settings = Settings(_env_file=None, database_url="postgresql+psycopg://user:encoded%20secret@localhost/test?options=-c%20search_path%3Dpublic")
+    assert settings.database_url.get_secret_value().startswith("postgresql+psycopg://")
+
+
 @pytest.mark.parametrize("timeout", [0, 31])
 def test_connection_timeout_is_bounded(settings, timeout):
     with pytest.raises(ValidationError):

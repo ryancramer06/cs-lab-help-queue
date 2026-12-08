@@ -1,6 +1,7 @@
 """Load and validate application configuration without displaying credentials."""
 
 from pathlib import Path
+from unicodedata import category
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -27,7 +28,12 @@ class Settings(BaseSettings):
             "host, and database name"
         )
         try:
-            url = make_url(value.get_secret_value())
+            raw_url = value.get_secret_value()
+            # Rich-text connection snippets can contain invisible editor formatting.
+            # Encoded spaces in credentials or query parameters remain valid.
+            if any(character.isspace() or category(character) in {"Cc", "Cf"} for character in raw_url):
+                raise ValueError(message)
+            url = make_url(raw_url)
             valid = (
                 url.drivername == "postgresql+psycopg"
                 and url.username
