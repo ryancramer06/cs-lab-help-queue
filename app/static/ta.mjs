@@ -30,8 +30,8 @@ function updateIdentity() {
 
 function updateControls() {
   const blocked = state.loading || Boolean(state.busy);
-  element("previous-page").disabled = state.offset === 0;
-  element("next-page").disabled = state.offset + pageSize >= state.total;
+  element("previous-page").disabled = state.stale || state.visibleOffset === 0;
+  element("next-page").disabled = state.stale || state.visibleOffset + pageSize >= state.total;
   for (const id of ["previous-page", "next-page", "refresh-requests"]) {
     element(id).setAttribute("aria-disabled", String(blocked));
   }
@@ -112,7 +112,7 @@ async function refreshRequests() {
   } catch (error) {
     if (version !== state.version) return false;
     state.stale = true;
-    state.offset = state.visibleOffset;
+    // Retry the requested page while keeping the last successful results on screen.
     const message = error.status === 422 ? "Check the filters and try again." : state.hasLoaded ?
       "Couldn’t update the requests. Showing the last results; use Refresh to try again." :
       "Requests are unavailable. Check your connection and use Refresh to try again.";
@@ -211,7 +211,7 @@ element("refresh-requests").addEventListener("click", () => {
   if (!state.loading) void refreshRequests();
 });
 async function changePage(offset) {
-  if (state.loading || state.busy) return;
+  if (state.loading || state.busy || state.stale) return;
   const button = document.activeElement;
   state.offset = offset;
   if (await refreshRequests()) {
@@ -221,8 +221,8 @@ async function changePage(offset) {
     }
   }
 }
-element("previous-page").addEventListener("click", () => void changePage(Math.max(0, state.offset - pageSize)));
-element("next-page").addEventListener("click", () => void changePage(state.offset + pageSize));
+element("previous-page").addEventListener("click", () => void changePage(Math.max(0, state.visibleOffset - pageSize)));
+element("next-page").addEventListener("click", () => void changePage(state.visibleOffset + pageSize));
 document.addEventListener("visibilitychange", () => {
   clearTimeout(refreshTimer);
   if (!document.hidden) void refreshRequests();
