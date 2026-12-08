@@ -17,6 +17,12 @@ def test_connection_timeout_defaults_to_five_seconds(settings):
     assert configuration.database_connect_timeout == 5
 
 
+def test_demo_mode_defaults_off_and_can_be_enabled_from_the_environment(settings, monkeypatch):
+    assert not Settings(_env_file=None, database_url=settings.database_url).demo_mode
+    monkeypatch.setenv("DEMO_MODE", "true")
+    assert Settings(_env_file=None, database_url=settings.database_url).demo_mode
+
+
 @pytest.mark.parametrize(
     "database_url",
     [

@@ -17,6 +17,7 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     database_connect_timeout: int = Field(default=5, ge=1, le=30)
+    demo_mode: bool = False
 
     @field_validator("database_url")
     @classmethod

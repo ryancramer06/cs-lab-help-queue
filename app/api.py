@@ -18,7 +18,9 @@ from app.schemas import (
 
 
 NOT_FOUND_RESPONSE = {404: {"model": ApiError, "description": "Help request not found"}}
+DEMO_WRITE_RESPONSE = {403: {"model": ApiError, "description": "The public demo is read-only"}}
 ACTION_ERROR_RESPONSES = {
+    **DEMO_WRITE_RESPONSE,
     **NOT_FOUND_RESPONSE,
     409: {"model": ApiError, "description": "Request state or assigned TA conflicts with this action"},
 }
@@ -45,7 +47,7 @@ def read_queue(
     )
 
 
-@router.post("", response_model=HelpRequestRead, status_code=201)
+@router.post("", response_model=HelpRequestRead, status_code=201, responses=DEMO_WRITE_RESPONSE)
 def submit_request(
     submission: HelpRequestCreate, session: DatabaseSession, response: Response
 ) -> HelpRequest:

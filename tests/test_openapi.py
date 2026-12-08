@@ -9,13 +9,13 @@ from app.main import create_app
     [
         ("get", "/api/analytics", {"200", "503"}),
         ("get", "/api/requests", {"200", "422", "503"}),
-        ("post", "/api/requests", {"201", "422", "503"}),
+        ("post", "/api/requests", {"201", "403", "422", "503"}),
         ("get", "/api/requests/{request_id}", {"200", "404", "422", "503"}),
         ("get", "/api/requests/{request_id}/position", {"200", "404", "422", "503"}),
         ("get", "/api/requests/{request_id}/tracking", {"200", "404", "422", "503"}),
-        ("post", "/api/requests/{request_id}/claim", {"200", "404", "409", "422", "503"}),
-        ("post", "/api/requests/{request_id}/start", {"200", "404", "409", "422", "503"}),
-        ("post", "/api/requests/{request_id}/resolve", {"200", "404", "409", "422", "503"}),
+        ("post", "/api/requests/{request_id}/claim", {"200", "403", "404", "409", "422", "503"}),
+        ("post", "/api/requests/{request_id}/start", {"200", "403", "404", "409", "422", "503"}),
+        ("post", "/api/requests/{request_id}/resolve", {"200", "403", "404", "409", "422", "503"}),
     ],
 )
 def test_request_docs_describe_success_and_error_responses(settings, method, path, expected_codes):
@@ -24,7 +24,7 @@ def test_request_docs_describe_success_and_error_responses(settings, method, pat
 
     responses = schema["paths"][path][method]["responses"]
     assert expected_codes == set(responses)
-    for code in expected_codes & {"404", "409", "503"}:
+    for code in expected_codes & {"403", "404", "409", "503"}:
         assert responses[code]["content"]["application/json"]["schema"] == {
             "$ref": "#/components/schemas/ApiError"
         }

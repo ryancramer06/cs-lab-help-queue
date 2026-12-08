@@ -58,7 +58,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @application.middleware("http")
     async def live_request_data(request: Request, call_next) -> Response:
-        response = await call_next(request)
+        is_api = request.url.path == "/api" or request.url.path.startswith("/api/")
+        if settings.demo_mode and is_api and request.method not in {"GET", "HEAD", "OPTIONS"}:
+            # Enforce demo restrictions before body validation or database access.
+            response = JSONResponse(
+                status_code=403,
+                content={"detail": "This public demo is read-only. Changes are available in the local app."},
+            )
+        else:
+            response = await call_next(request)
         if request.url.path.startswith("/api/"):
             # Queue state changes often, and responses contain student request details.
             response.headers["Cache-Control"] = "no-store"
@@ -66,6 +74,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # Keep cached scripts and styles in sync with the HTML after an update.
             response.headers["Cache-Control"] = "no-cache"
         return response
+
+    @application.get("/api/config", tags=["Configuration"])
+    def public_configuration() -> dict[str, bool]:
+        """Expose only the mode needed by the interface, never database configuration."""
+        return {"demo_mode": settings.demo_mode}
 
     @application.exception_handler(RequestValidationError)
     async def invalid_request(_, error: RequestValidationError) -> Response:

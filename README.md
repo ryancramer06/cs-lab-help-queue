@@ -6,11 +6,9 @@ for help and help TAs manage requests during busy lab sessions.
 
 ## Development status
 
-Phase 9: responsive layout, keyboard navigation, and loading feedback are
-refined across the student queue, TA workspace, and analytics. Workflow and
-reliability tests cover concurrent transitions, transaction rollback, and
-browser request-client failures. Deployment and public-demo safeguards are
-the next phase.
+Phase 10 is in progress: preparing a read-only public demo, deployment,
+screenshots, and final documentation. The local application includes the full
+student and TA workflows, analytics, responsive layouts, and reliability tests.
 
 ## Features
 
@@ -78,6 +76,7 @@ characters in manually entered credentials. Never commit `.env`.
 | --- | --- |
 | `DATABASE_URL` | Required SQLAlchemy URL using `postgresql+psycopg://` |
 | `DATABASE_CONNECT_TIMEOUT` | Connection and pool checkout timeout, 1-30 seconds; default 5 |
+| `DEMO_MODE` | Set `true` for a dedicated fictional-data demo that rejects all API writes; default `false` |
 
 Environment variables override values in `.env`. Invalid configuration prevents
 startup. After creating the database, initialize or update its tables with:
