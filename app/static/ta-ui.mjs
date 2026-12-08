@@ -27,7 +27,7 @@ export function createTaCard(request, onAction) {
   return card;
 }
 
-export function updateTaCard(card, request, taName, { enabled = false, loading = false, busy = null } = {}) {
+export function updateTaCard(card, request, taName, { enabled = false, loading = false, busy = null, readOnly = false } = {}) {
   // Keep the same nodes across polls so open descriptions and text selection survive.
   setText(card.student, request.student_name);
   setText(card.number, `Request #${request.id}`);
@@ -46,14 +46,14 @@ export function updateTaCard(card, request, taName, { enabled = false, loading =
   }
   setText(card.owner, request.assigned_ta ?
     `${request.status === "resolved" ? "Resolved by" : "Assigned to"} ${request.assigned_ta}` :
-    taName ? "Unassigned" : "Unassigned · Choose a TA name to claim");
+    taName || readOnly ? "Unassigned" : "Unassigned · Choose a TA name to claim");
   card.root.classList.toggle("is-owned", Boolean(taName && request.assigned_ta === taName));
   const statusKey = `${request.status}:${request.assigned_ta || ""}`;
   if (card.statusKey !== statusKey) {
     card.status.replaceChildren(statusBadge(request));
     card.statusKey = statusKey;
   }
-  const action = busy?.id === request.id ? busy.action : requestAction(request, taName);
+  const action = readOnly ? null : busy?.id === request.id ? busy.action : requestAction(request, taName);
   const labels = { claim: "Claim", start: "Start work", resolve: "Resolve" };
   const progressLabels = { claim: "Claiming…", start: "Starting…", resolve: "Resolving…" };
   for (const [name, button] of Object.entries(card.buttons)) {

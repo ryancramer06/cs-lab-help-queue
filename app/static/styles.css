@@ -84,6 +84,7 @@ dd { margin: 0; font-size: 1.15rem; font-weight: 650; }
 .notice { margin-top: 14px; padding: 11px 13px; border: 1px solid #c6d8ed; background: #f0f6fd; color: #284f7d; border-radius: 6px; font-size: .875rem; overflow-wrap: anywhere; }
 .notice.error { border-color: #e9c4be; background: #fff5f2; color: #95392e; }
 .notice.success { border-color: #badbc9; background: #f1faf5; color: #246343; }
+.app-mode { margin: 0 0 24px; }
 .queue-panel { padding: 24px 0 0; }
 .queue-top, .section-description, .queue-panel #queue-message { margin-left: 24px; margin-right: 24px; }
 .count { display: inline-block; margin-left: 6px; border-radius: 5px; padding: 1px 7px; color: #475e7a; background: #eaf0f7; font-size: .875rem; font-weight: 600; vertical-align: middle; }

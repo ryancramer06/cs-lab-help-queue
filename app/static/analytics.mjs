@@ -1,5 +1,5 @@
 import { apiRequest } from "./api.mjs";
-import { categoryLabel, showMessage } from "./ui.mjs";
+import { categoryLabel, loadAppMode, showMessage } from "./ui.mjs";
 
 const element = (id) => document.getElementById(id);
 const number = new Intl.NumberFormat();
@@ -136,4 +136,5 @@ window.addEventListener("pagehide", () => clearTimeout(refreshTimer));
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) void refreshAnalytics();
 });
+void loadAppMode();
 void refreshAnalytics();

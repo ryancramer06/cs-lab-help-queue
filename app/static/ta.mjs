@@ -1,5 +1,5 @@
 import { apiRequest } from "./api.mjs";
-import { categoryLabel, showMessage } from "./ui.mjs";
+import { categoryLabel, loadAppMode, showMessage } from "./ui.mjs";
 import { createTaCard, requestAction, updateTaCard } from "./ta-ui.mjs";
 
 const element = (id) => document.getElementById(id);
@@ -7,6 +7,7 @@ const filterForm = element("filter-form");
 const pageSize = 10;
 const storageKey = "cs-lab-help-queue:ta-name";
 const state = {
+  appMode: "loading",
   taName: "", filters: {}, visibleFilters: {}, offset: 0, visibleOffset: 0,
   items: [], total: 0, hasLoaded: false, loading: false, stale: false, version: 0,
   busy: null,
@@ -19,7 +20,11 @@ function validName(name) {
 }
 
 function updateIdentity() {
-  element("identity-summary").textContent = state.taName || "Choose a name to manage requests.";
+  element("identity-summary").textContent = state.appMode === "demo" ? "Read-only demo" :
+    state.appMode === "unavailable" ? "TA actions unavailable" : state.taName || "Choose a name to manage requests.";
+  if (state.appMode === "demo") {
+    element("identity-note").textContent = "TA actions are disabled in this public demo. You can still filter active requests and resolved history.";
+  }
   updateControls();
 }
 
@@ -32,11 +37,12 @@ function updateControls() {
   }
   element("refresh-requests").textContent = state.loading ? "Refreshing…" : "Refresh";
   element("ta-request-list").setAttribute("aria-busy", String(state.loading));
-  element("identity-fields").disabled = Boolean(state.busy);
+  element("identity-fields").disabled = Boolean(state.busy) || state.appMode !== "interactive";
   element("filter-fields").disabled = Boolean(state.busy);
   for (const request of state.items) {
     updateTaCard(cards.get(request.id), request, state.taName, {
-      enabled: !state.stale, loading: state.loading, busy: state.busy,
+      enabled: !state.stale && state.appMode === "interactive", loading: state.loading,
+      busy: state.busy, readOnly: state.appMode === "demo",
     });
   }
 }
@@ -127,7 +133,7 @@ async function refreshRequests() {
 
 async function runAction(id, action) {
   const request = state.items.find((item) => item.id === id);
-  if (state.busy || state.loading || state.stale || !state.taName || !request ||
+  if (state.appMode !== "interactive" || state.busy || state.loading || state.stale || !state.taName || !request ||
       requestAction(request, state.taName) !== action) return;
   const button = cards.get(id).buttons[action];
   const hadFocus = document.activeElement === button;
@@ -167,6 +173,7 @@ async function runAction(id, action) {
 
 element("identity-form").addEventListener("submit", (event) => {
   event.preventDefault();
+  if (state.appMode !== "interactive") return;
   const name = element("ta-name").value.trim();
   if (!validName(name)) {
     element("ta-name").setAttribute("aria-invalid", "true");
@@ -235,6 +242,6 @@ try {
   // A display name can be entered again when session storage is unavailable.
 }
 updateIdentity();
-element("identity-fields").disabled = false;
+void loadAppMode().then((mode) => { state.appMode = mode; updateIdentity(); });
 element("filter-fields").disabled = false;
 void refreshRequests();

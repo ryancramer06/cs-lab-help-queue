@@ -1,5 +1,5 @@
 import { apiRequest } from "./api.mjs";
-import { formatElapsed, queueItem, showMessage, statusBadge } from "./ui.mjs";
+import { formatElapsed, loadAppMode, queueItem, showMessage, statusBadge } from "./ui.mjs";
 
 const element = (id) => document.getElementById(id);
 const form = element("request-form");
@@ -8,6 +8,7 @@ const submitButton = element("submit-request");
 const pageSize = 10;
 const storageKey = "cs-lab-help-queue:request-id";
 const state = {
+  appMode: "loading",
   offset: 0, visibleOffset: 0, total: 0, queue: [], hasLoaded: false,
   queueLoading: false, queueVersion: 0, submitting: false, trackedId: null,
   trackedRequest: null, trackingLoading: false, trackingVersion: 0,
@@ -104,6 +105,15 @@ function rememberTracking(id) {
 }
 
 function updateFormState() {
+  if (state.appMode !== "interactive") {
+    fields.disabled = true;
+    submitButton.textContent = state.appMode === "loading" ? "Checking app mode…" :
+      state.appMode === "demo" ? "Read-only demo" : "Submissions unavailable";
+    element("form-footnote").textContent = state.appMode === "demo" ?
+      "Browse the sample queue or track a fictional request using its ID. Try submissions in the local app." :
+      "Submissions stay disabled until the app mode is confirmed. Reload if the check fails.";
+    return;
+  }
   const active = state.trackedRequest && state.trackedRequest.status !== "resolved";
   const restoring = state.trackedId !== null && state.trackedRequest === null;
   fields.disabled = state.submitting || Boolean(active) || restoring;
@@ -324,4 +334,5 @@ if (state.trackedId) {
 }
 updateFormState();
 element("track-button").disabled = false;
+void loadAppMode().then((mode) => { state.appMode = mode; updateFormState(); });
 void refreshAll();

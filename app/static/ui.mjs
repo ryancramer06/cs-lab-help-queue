@@ -1,3 +1,5 @@
+import { apiRequest } from "./api.mjs";
+
 const categories = {
   syntax: "Syntax", debugging: "Debugging", conceptual: "Concepts",
   environment: "Environment", other: "Other",
@@ -62,4 +64,19 @@ export function showMessage(element, message = "", tone = "") {
   element.hidden = !message;
   element.className = `notice${tone ? ` ${tone}` : ""}`;
   if (element.textContent !== message) element.textContent = message;
+}
+
+export async function loadAppMode() {
+  const notice = document.getElementById("app-mode");
+  try {
+    const { demo_mode } = await apiRequest("/api/config");
+    if (typeof demo_mode !== "boolean") throw new Error("Invalid app mode");
+    showMessage(notice, demo_mode ?
+      "Read-only demo · All requests are fictional. Explore the queue, filters, and analytics. Submissions and TA actions are disabled." : "");
+    return demo_mode ? "demo" : "interactive";
+  } catch {
+    // Keep writes disabled until the server confirms which mode is running.
+    showMessage(notice, "Couldn’t verify whether changes are allowed. Reload to try again; browsing is still available.", "error");
+    return "unavailable";
+  }
 }
