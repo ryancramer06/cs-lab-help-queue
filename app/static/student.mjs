@@ -11,7 +11,7 @@ const state = {
   appMode: "loading",
   offset: 0, visibleOffset: 0, total: 0, queue: [], hasLoaded: false,
   queueLoading: false, queueVersion: 0, submitting: false, trackedId: null,
-  trackedRequest: null, trackingLoading: false, trackingVersion: 0,
+  trackedRequest: null, loadingTrackingId: null, trackingVersion: 0,
 };
 let refreshTimer;
 let lastAnnouncement = "";
@@ -175,13 +175,12 @@ function clearTracking() {
   state.trackingVersion += 1;
   state.trackedId = null;
   state.trackedRequest = null;
-  state.trackingLoading = false;
+  state.loadingTrackingId = null;
   rememberTracking(null);
   element("tracked-request").hidden = true;
   element("tracking-empty").hidden = false;
   element("tracking-empty").textContent = "After you join, your status and queue position will appear here.";
   element("stop-tracking").hidden = true;
-  element("track-button").setAttribute("aria-disabled", "false");
   element("track-button").textContent = "Track";
   element("tracking-announcement").textContent = "";
   lastAnnouncement = "";
@@ -191,10 +190,10 @@ function clearTracking() {
 }
 
 async function refreshTracking(id = state.trackedId, manual = false) {
-  if (!id || (!manual && state.trackingLoading)) return;
+  if (!id || state.loadingTrackingId === id || (!manual && state.loadingTrackingId !== null)) return;
+  // A different manual lookup takes priority over any pending refresh.
   const version = ++state.trackingVersion;
-  state.trackingLoading = true;
-  element("track-button").setAttribute("aria-disabled", "true");
+  state.loadingTrackingId = id;
   if (manual || !state.trackedRequest) element("track-button").textContent = "Loading…";
   try {
     const { request, position } = await apiRequest(`/api/requests/${id}/tracking`);
@@ -214,8 +213,7 @@ async function refreshTracking(id = state.trackedId, manual = false) {
     }
   } finally {
     if (version === state.trackingVersion) {
-      state.trackingLoading = false;
-      element("track-button").setAttribute("aria-disabled", "false");
+      state.loadingTrackingId = null;
       element("track-button").textContent = "Track";
     }
   }
@@ -256,7 +254,7 @@ form.addEventListener("submit", async (event) => {
   try {
     const request = await apiRequest("/api/requests", { method: "POST", body: payload });
     state.trackingVersion += 1;
-    state.trackingLoading = false;
+    state.loadingTrackingId = null;
     adoptRequest(request);
     renderTracking(request, null);
     form.reset();
@@ -272,7 +270,7 @@ form.addEventListener("submit", async (event) => {
     }
   } catch (error) {
     firstInvalid = displayFieldErrors(error.details || []);
-    showMessage(element("form-message"), error.status === 0 ?
+    showMessage(element("form-message"), error.status === 0 || error.status >= 500 ?
       "Couldn’t confirm the submission. Your form is kept; check the queue before trying again." : error.message, "error");
   } finally {
     state.submitting = false;
@@ -302,7 +300,6 @@ element("previous-page").addEventListener("click", () => void changePage(Math.ma
 element("next-page").addEventListener("click", () => void changePage(state.offset + pageSize));
 element("track-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  if (state.trackingLoading) return;
   const id = parseRequestId(element("request-id").value);
   if (id === null) {
     showMessage(element("tracking-message"), "Enter a whole request ID between 1 and 2147483647.", "error");
